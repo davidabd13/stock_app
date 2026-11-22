@@ -1,10 +1,17 @@
 <div class="acc-grid">
 {% for a in accounts %}
-  <div class="acc acc-{{ a.tone }}">
+  <div class="acc acc-{{ a.tone }} acc-flex">
+    <div class="acc-main">
     <b class="t">{{ a.name }} Account</b>
     <span>Total Stok:</span> <em>{{ a.total_stok|num }}</em><br>
     <span>Total Keluar:</span> <em>{{ a.keluar|num }}</em><br>
     <span>Stok Akhir:</span> <em>{{ a.stok_akhir|num }}</em>
+    </div>
+    <div class="acc-dsi">
+      <span class="acc-dsi-label">DSI</span>
+      <b class="acc-dsi-val">{{ a.dsi_text }}</b>
+      <span class="acc-dsi-unit">hari</span>
+    </div>
   </div>
 {% endfor %}
 </div>

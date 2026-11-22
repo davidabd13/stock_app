@@ -255,6 +255,37 @@ div[class*="st-key-card"] [data-testid="stVerticalBlock"] {
   font-style: normal;
   font-weight: 800;
 }
+.acc-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.acc-dsi {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding-left: 12px;
+  border-left: 1px solid currentColor;
+  min-width: 56px;
+}
+.acc-dsi .acc-dsi-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: inherit;
+}
+.acc-dsi .acc-dsi-val {
+  font-size: 1.5rem;
+  line-height: 1.1;
+  font-weight: 800;
+}
+.acc-dsi .acc-dsi-unit {
+  font-size: 0.68rem;
+  color: inherit;
+}
 
 /* ---------- Highlight tiles ---------- */
 .hl-grid {

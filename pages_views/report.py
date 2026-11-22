@@ -36,7 +36,8 @@ toko = rollup(pairs, ["account", "outlet"], f.hari)
 with right:
     html("account_card.html", accounts=[
         {"name": r.account, "tone": acc_tone(r.account), "total_stok": r.stok_awal + r.stok_tambahan,
-         "keluar": r.total_keluar, "stok_akhir": r.stok_akhir} for r in acc.itertuples()])
+         "keluar": r.total_keluar, "stok_akhir": r.stok_akhir,
+         "dsi_text": f"{r.dsi:,.1f}".replace(".", ",") if r.dsi < 999 else "999+"} for r in acc.itertuples()])
     with st.container(key="card-unggulan"):
         card_title("Analisa Produk & Toko Unggulan")
         tk = prod.loc[prod["total_keluar"].idxmax()]
