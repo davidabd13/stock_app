@@ -36,4 +36,4 @@ sql/schema.sql            query Postgres/Supabase
 - Total Keluar (per interval dua snapshot stok) = Stok sebelumnya + Sell-in − Stok berikutnya (min 0)
 - SPD = Total Keluar / 12 hari (bisa diubah di filter)
 - DSI = Stok Akhir / SPD (stok 0 → 0; ada stok tapi SPD 0 → 999)
-- Status: HARI HARI <20 Hijau, 20–<50 Kuning, ≥50 Merah · TIP TOP & NAGA <14 Hijau, 14–<21 Kuning, ≥21 Merah
+- Status: HARI HARI <20 Hijau, 20–30 Kuning, >30 Merah · TIP TOP & NAGA <14 Hijau, 14–20 Kuning, >20 Merah (DSI dibulatkan 1 desimal; ubah di core/config.py)

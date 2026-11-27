@@ -25,11 +25,13 @@ STATUS_KUNING = "Kuning - Normal"
 STATUS_MERAH = "Merah - Manage PO"
 STATUS_COLORS = {STATUS_HIJAU: "#10B981", STATUS_KUNING: "#F59E0B", STATUS_MERAH: "#EF4444"}
 
-# (batas_hijau, batas_merah):  DSI < hijau -> Hijau | hijau <= DSI < merah -> Kuning | DSI >= merah -> Merah
-# Dibuat tanpa celah (mis. DSI 20,5) supaya semua nilai desimal tetap terklasifikasi.
+# (batas_hijau, batas_atas_kuning):
+#   DSI < hijau -> Hijau | hijau <= DSI <= batas_atas -> Kuning | DSI > batas_atas -> Merah
+# Status dihitung dari DSI yang dibulatkan 1 desimal (sama dengan angka yang tampil di layar),
+# jadi tidak ada celah untuk nilai desimal (mis. 20,4) dan tidak ada kasus "20,0 hari" berstatus Merah.
 DSI_RULES = {
-    "HARI HARI": (20, 50),
-    "TIP TOP": (14, 21),
-    "NAGA": (14, 21),
+    "HARI HARI": (20, 30),   # <20 Hijau, 20-30 Kuning, >30 Merah
+    "TIP TOP": (14, 20),     # <14 Hijau, 14-20 Kuning, >20 Merah
+    "NAGA": (14, 20),
 }
-DEFAULT_RULE = (14, 21)   # account di luar daftar di atas
+DEFAULT_RULE = (14, 20)   # account di luar daftar di atas

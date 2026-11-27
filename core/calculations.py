@@ -88,8 +88,9 @@ def aggregate_pairs(flow: pd.DataFrame, start, end) -> pd.DataFrame:
 def _status(account: pd.Series, dsi: pd.Series) -> pd.Series:
     rules = account.astype(str).str.strip().str.upper().map(lambda a: DSI_RULES.get(a, DEFAULT_RULE))
     hijau = rules.map(lambda r: r[0])
-    merah = rules.map(lambda r: r[1])
-    return pd.Series(np.select([dsi < hijau, dsi < merah], [STATUS_HIJAU, STATUS_KUNING],
+    batas_atas = rules.map(lambda r: r[1])
+    d = dsi.round(1)   # samakan dengan angka DSI yang ditampilkan (1 desimal)
+    return pd.Series(np.select([d < hijau, d <= batas_atas], [STATUS_HIJAU, STATUS_KUNING],
                                default=STATUS_MERAH), index=dsi.index)
 
 
