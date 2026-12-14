@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 from supabase import Client, create_client
 
-from core.config import (INT_COLUMNS, MASTER_OUTLET_COLUMNS, REQUIRED_COLUMNS)
+from core.config import MASTER_OUTLET_COLUMNS, REQUIRED_COLUMNS
 
 PAGE = 1000  # batas baris per request Supabase
 
@@ -81,6 +81,29 @@ def load_sku_principle() -> pd.DataFrame:
     df["kode_sku"] = df["kode_sku"].astype(str).str.strip()
     df["id_product"] = pd.to_numeric(df["id_product"], errors="coerce").astype("Int64")
     return df
+
+
+@st.cache_data(ttl=300)
+def load_outlet_tipe() -> dict:
+    """Setelan tipe PO per toko ({id_outlet: 'direct'|'dc'}). Kosong bila tabel belum dibuat -> pakai default account."""
+    try:
+        df = _fetch_all("outlet_tipe", ["id_outlet"])
+    except Exception:  # noqa: BLE001  (tabel belum ada)
+        return {}
+    if df.empty:
+        return {}
+    return dict(zip(df["id_outlet"].astype(str), df["tipe_po"].astype(str).str.lower()))
+
+
+def fetch_stock_rows(limit: int, account: str | None = None, start: str | None = None,
+                     end: str | None = None) -> pd.DataFrame:
+    """Baris mentah raw_stock_oos terbaru (tanpa cache) untuk dilihat admin."""
+    q = get_client().table("raw_stock_oos").select("*").order("date", desc=True).limit(limit)
+    if account:
+        q = q.eq("account", account)
+    if start and end:
+        q = q.gte("date", start).lte("date", end)
+    return pd.DataFrame(q.execute().data)
 
 
 def clear_cache():

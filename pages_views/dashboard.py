@@ -1,14 +1,14 @@
+import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-from core.config import STATUS_COLORS
+from core.config import JENDELA_ADJUST_HARI, STATUS_COLORS
 from core.exports import summary_table, to_excel
+from core.formatting import angka as n
 from core.ppt_export import build_dashboard_ppt
 from core.service import load_flow, select_data
 from ui.filters import global_filters, mtd_range
 from ui.render import card_title, kpi_row
-
-n = lambda v: f"{int(round(v)):,}".replace(",", ".")  # noqa: E731
 
 flow = load_flow()
 if flow.empty:
@@ -38,6 +38,11 @@ kpi_row([
     {"label": "Total Stok (Awal + Tambah)", "value": n(awal + tambah), "size": "sm", "tone": "blue"},
     {"label": "Total Stok Akhir", "value": n(pairs["stok_akhir"].sum()), "size": "sm", "tone": "green"},
 ])
+pulih = pairs["naik_pulih"].sum() if "naik_pulih" in pairs else 0
+if pulih > 0:
+    st.caption(f"↩️ {n(pulih)} pcs kenaikan stok tanpa sell-in dianggap barang terselip yang ketemu, sehingga "
+               f"membatalkan penurunan stok sebelumnya (maks. {JENDELA_ADJUST_HARI} hari). Stok Keluar sudah disesuaikan; "
+               "angka mentah ada di export Excel.")
 naik = pairs["stok_naik_tanpa_sellin"].sum()
 if naik > 0:
     st.caption(f"ℹ️ {n(naik)} pcs stok naik tanpa sell-in tercatat (tidak dihitung sebagai penjualan). "
@@ -56,7 +61,7 @@ with c1, st.container(key="card-bar"):
 with c2, st.container(key="card-donut"):
     card_title("Status PO & DSI Alerts Summary", icon="⚠️")
     stt = pairs["status_po"].value_counts()
-    names = {"Hijau - Push PO": "Push PO", "Kuning - Normal": "Normal", "Merah - Manage PO": "Manage PO"}
+    names = {s: s.split(" - ", 1)[1] for s in STATUS_COLORS}      # "Hijau - Push PO" -> "Push PO"
     order = [k for k in names if k in stt.index]
     fig = go.Figure(go.Pie(labels=[names[k] for k in order], values=[int(stt[k]) for k in order], hole=0.55,
                            marker=dict(colors=[STATUS_COLORS[k] for k in order]), sort=False))
@@ -66,7 +71,6 @@ with c2, st.container(key="card-donut"):
 
 with st.container(key="card-trend"):
     card_title("Tren Stok Keluar Harian per Account", "Dihitung dari selisih stok antar snapshot + sell-in", "📈")
-    import plotly.express as px
     trend = flow_f.groupby(["date", "account"], as_index=False)["total_keluar"].sum()
     trend["tgl"] = trend["date"].dt.strftime("%d/%m/%Y")           # sumbu X kategori, bukan skala waktu
     kw = dict(x="tgl", y="total_keluar", color="account",
@@ -89,9 +93,11 @@ with st.container(key="card-export"):
         card_title("Export & Laporan Presentasi", "Export data dashboard dan analisa ke format Excel atau siapkan slide presentasi")
     export_df = summary_table(pairs)
     detail = flow_f.sort_values(["account", "outlet", "product", "date"])[
-        ["date", "account", "outlet", "product", "stok_awal", "sell_in", "total_stock", "total_keluar"]].copy()
+        ["date", "account", "outlet", "product", "stok_awal", "sell_in", "total_stock",
+         "keluar_mentah", "penyesuaian", "total_keluar"]].copy()
     detail["date"] = detail["date"].dt.strftime("%d/%m/%Y")
-    detail.columns = ["Tanggal", "Account", "Toko", "Produk", "Stok Sebelumnya", "Sell-in", "Stok Hari Ini", "Stok Keluar"]
+    detail.columns = ["Tanggal", "Account", "Toko", "Produk", "Stok Sebelumnya", "Sell-in", "Stok Hari Ini",
+                      "Keluar Mentah", "Penyesuaian", "Stok Keluar"]
     b1.download_button("📗 Export Excel", to_excel({"Stock Dashboard": export_df, "Detail Harian": detail}),
                        "Stock_Dashboard_Export.xlsx",
                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", key="btn-excel")

@@ -2,15 +2,21 @@
 Logika bisnis murni (tanpa Streamlit/Supabase) supaya mudah dites.
 
 Aturan:
-  Total Keluar = Stok hari sebelumnya + Sell-in - Stok hari berikutnya   (minimal 0)
-  SPD          = Total Keluar / hari berjalan (default 12)
-  DSI          = Stok Akhir / SPD
+  Keluar mentah = Stok hari sebelumnya + Sell-in - Stok hari ini          (minimal 0)
+  Penyesuaian (toko tipe "direct"): stok naik TANPA sell-in dianggap barang terselip yang ketemu,
+      sehingga membatalkan penurunan stok sebelumnya (terbaru dulu) maksimal JENDELA_ADJUST_HARI
+      hari ke belakang. Berhenti di snapshot yang ada sell-in-nya. Jika di snapshot yang naik itu
+      ada sell-in, hitung normal (tanpa penyesuaian).
+  Total Keluar  = Keluar mentah setelah penyesuaian
+  SPD           = Total Keluar / hari berjalan (default 12)
+  DSI           = Stok Akhir / SPD
 """
 import numpy as np
 import pandas as pd
 
-from core.config import (DEFAULT_RULE, DSI_CAP, DSI_RULES, STATUS_HIJAU,
-                         STATUS_KUNING, STATUS_MERAH)
+from core.config import (DEFAULT_RULE, DSI_CAP, DSI_RULES, JENDELA_ADJUST_HARI, STATUS_HIJAU,
+                         STATUS_KUNING, STATUS_MERAH, TIPE_DC, TIPE_DEFAULT, TIPE_DIRECT,
+                         TIPE_PER_ACCOUNT)
 
 KEY = ["id_outlet", "id_product"]
 
@@ -42,7 +48,57 @@ def assign_sellin(sellin: pd.DataFrame, stock: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def build_flow(stock: pd.DataFrame, sellin: pd.DataFrame) -> pd.DataFrame:
+def resolve_tipe(df: pd.DataFrame, override: dict | None = None) -> pd.Series:
+    """Tipe PO tiap baris: default per account (config), ditimpa setelan per toko (tabel outlet_tipe)."""
+    if "account" in df.columns:
+        acc = df["account"].astype(str).str.strip().str.upper()
+        tipe = acc.map(TIPE_PER_ACCOUNT).fillna(TIPE_DEFAULT)
+    else:
+        tipe = pd.Series(TIPE_DEFAULT, index=df.index)
+    if override:
+        o = df["id_outlet"].map(override)
+        tipe = o.where(o.isin([TIPE_DIRECT, TIPE_DC]), tipe)
+    return tipe
+
+
+def _apply_adjustment(df: pd.DataFrame, naik_total: pd.Series, window_days: int) -> pd.DataFrame:
+    """Batalkan penurunan stok yang 'pulih' lewat kenaikan tanpa sell-in (hanya toko tipe direct).
+
+    Untuk tiap snapshot i yang stoknya naik melebihi sell-in DAN tanpa sell-in di snapshot itu:
+    telusuri snapshot sebelumnya (terbaru dulu) dalam `window_days` hari, berhenti bila bertemu
+    snapshot ber-sell-in; kurangi Stok Keluar-nya sebesar kenaikan yang tersedia.
+    """
+    keluar_mentah = df["keluar_mentah"].to_numpy(float)
+    keluar = keluar_mentah.copy()
+    naik = naik_total.to_numpy(float)
+    sell_in = df["sell_in"].to_numpy(float)
+    boleh = (df["tipe_po"] == TIPE_DIRECT).to_numpy()
+    dates = df["date"].to_numpy("datetime64[D]")
+    gid = df.groupby(KEY, sort=False).ngroup().to_numpy()
+    pulih = np.zeros(len(df))
+
+    for i in np.flatnonzero(boleh & (naik > 0) & (sell_in == 0)):
+        sisa = naik[i]
+        j = i - 1
+        while j >= 0 and sisa > 0 and gid[j] == gid[i]:
+            if (dates[i] - dates[j]).astype(int) > window_days or sell_in[j] > 0:
+                break
+            ambil = min(keluar[j], sisa)
+            if ambil > 0:
+                keluar[j] -= ambil
+                sisa -= ambil
+                pulih[i] += ambil
+            j -= 1
+
+    df["total_keluar"] = keluar
+    df["penyesuaian"] = keluar_mentah - keluar            # pengurang di baris penurunan
+    df["naik_pulih"] = pulih                              # kenaikan yang dipakai membatalkan
+    df["stok_naik_tanpa_sellin"] = naik - pulih           # sisa kenaikan yang belum terjelaskan
+    return df
+
+
+def build_flow(stock: pd.DataFrame, sellin: pd.DataFrame, tipe_override: dict | None = None,
+               window_days: int = JENDELA_ADJUST_HARI) -> pd.DataFrame:
     """Hitung pergerakan per snapshot (tanggal x outlet x SKU)."""
     df = _prep_stock(stock)
     grp = df.groupby(KEY)
@@ -60,10 +116,11 @@ def build_flow(stock: pd.DataFrame, sellin: pd.DataFrame) -> pd.DataFrame:
 
     has_prev = df["stok_awal"].notna()
     selisih = df["stok_awal"] + df["sell_in"] - df["total_stock"]
-    df["total_keluar"] = selisih.clip(lower=0).where(has_prev, 0)
-    # stok naik lebih dari sell-in tercatat -> kemungkinan sell-in belum diinput
-    df["stok_naik_tanpa_sellin"] = (-selisih).clip(lower=0).where(has_prev, 0)
-    return df
+    df["keluar_mentah"] = selisih.clip(lower=0).where(has_prev, 0)
+    # stok naik lebih dari sell-in tercatat (sebelum penyesuaian)
+    naik_total = (-selisih).clip(lower=0).where(has_prev, 0)
+    df["tipe_po"] = resolve_tipe(df, tipe_override)
+    return _apply_adjustment(df.reset_index(drop=True), naik_total.reset_index(drop=True), window_days)
 
 
 def aggregate_pairs(flow: pd.DataFrame, start, end) -> pd.DataFrame:
@@ -78,7 +135,11 @@ def aggregate_pairs(flow: pd.DataFrame, start, end) -> pd.DataFrame:
         _awal=("stok_awal", first), _first_stock=("total_stock", first),
         stok_tambahan=("sell_in", "sum"), stok_akhir=("total_stock", "last"),
         total_keluar=("total_keluar", "sum"),
+        keluar_mentah=("keluar_mentah", "sum"),
+        penyesuaian=("penyesuaian", "sum"),
+        naik_pulih=("naik_pulih", "sum"),
         stok_naik_tanpa_sellin=("stok_naik_tanpa_sellin", "sum"),
+        tipe_po=("tipe_po", "last"),
         update_terakhir=("date", "max"),
     ).reset_index()
     p["stok_awal"] = p["_awal"].fillna(p["_first_stock"])

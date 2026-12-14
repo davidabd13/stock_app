@@ -1,8 +1,9 @@
 """Entry point:  streamlit run app.py"""
 import streamlit as st
 
-from core.auth import current_user, is_admin, login_screen, logout
+from core.auth import current_user, is_admin, logout
 from core.config import APP_TITLE
+from ui.login import login_screen
 from ui.render import html, inject_css, logo_path, today_id
 
 st.set_page_config(page_title=APP_TITLE, page_icon=str(logo_path()) if logo_path() else "📦", layout="wide", initial_sidebar_state="collapsed")

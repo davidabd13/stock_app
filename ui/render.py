@@ -8,10 +8,11 @@ import streamlit as st
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from core.config import STATUS_HIJAU, STATUS_KUNING, STATUS_MERAH
+from core.formatting import angka
 
 UI_DIR = Path(__file__).parent
 _env = Environment(loader=FileSystemLoader(UI_DIR / "templates"), autoescape=select_autoescape(["html"]))
-_env.filters["num"] = lambda v: f"{int(round(float(v))):,}".replace(",", ".")
+_env.filters["num"] = angka
 _env.filters["dec"] = lambda v, n=1: f"{float(v):,.{n}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 HARI = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"]
@@ -83,7 +84,7 @@ def acc_tone(account: str) -> str:
 
 def _fmt(v, kind):
     if kind == "int":
-        return f"{int(round(v)):,}".replace(",", ".")
+        return angka(v)
     if kind == "dec2":
         return f"{v:,.2f}".replace(".", ",") if abs(v) < 1000 else f"{v:,.0f}".replace(",", ".")
     if kind == "dsi":
@@ -108,7 +109,7 @@ def table(df: pd.DataFrame, spec: list[tuple], max_rows: int = 500, note: str | 
         for s in spec:
             v, kind, cls = rec[s[0]], s[2], (s[3] if len(s) > 3 else "")
             if kind == "status":
-                row.append({"text": str(v).split(" - ")[-1] if False else str(v), "pill": PILL.get(v, "pill-kuning"), "cls": "c"})
+                row.append({"text": str(v), "pill": PILL.get(v, "pill-kuning"), "cls": "c"})
             elif kind == "account":
                 row.append({"text": v, "pill": f"pa pa-{acc_tone(v)}", "cls": "c"})
             else:

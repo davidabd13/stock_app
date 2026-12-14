@@ -35,3 +35,15 @@ DSI_RULES = {
     "NAGA": (14, 20),
 }
 DEFAULT_RULE = (14, 20)   # account di luar daftar di atas
+
+# ---- Tipe PO per toko -----------------------------------------------------
+# direct : PO langsung ke toko -> dihitung dengan sell-in + PENYESUAIAN (lihat calculations.py)
+# dc     : PO ke DC (tidak ada sell-in per toko) -> aturan khusus menyusul; sementara tanpa penyesuaian
+TIPE_DIRECT = "direct"
+TIPE_DC = "dc"
+TIPE_DEFAULT = TIPE_DIRECT
+TIPE_PER_ACCOUNT = {"HARI HARI": TIPE_DC}   # default per account; bisa ditimpa per toko lewat tabel outlet_tipe
+
+# Penyesuaian tipe 1: kenaikan stok TANPA sell-in membatalkan penurunan stok (yang sempat dihitung
+# sebagai penjualan) sampai maksimal sekian hari ke belakang, selama tidak ada sell-in di antaranya.
+JENDELA_ADJUST_HARI = 7

@@ -7,7 +7,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
-from core.config import REQUIRED_COLUMNS, STATUS_COLORS, STATUS_HIJAU, STATUS_KUNING, STATUS_MERAH
+from core.config import REQUIRED_COLUMNS, STATUS_COLORS
 
 _HEAD = PatternFill("solid", fgColor="1E3A8A")
 _FILL = {s: PatternFill("solid", fgColor=c.lstrip("#")) for s, c in STATUS_COLORS.items()}
@@ -17,14 +17,21 @@ def summary_table(pairs: pd.DataFrame, sort: bool = True) -> pd.DataFrame:
     """Format kolom export (mengikuti Stock_Dashboard_GoogleSheets_Export).
     sort=False -> pertahankan urutan baris dari pemanggil."""
     t = pairs.sort_values(["account", "outlet", "product"]) if sort else pairs
-    return pd.DataFrame({
+    cols = {
         "Account": t["account"], "Toko": t["outlet"], "Produk": t["product"],
         "Stok Awal": t["stok_awal"].astype(int), "Stok Tambah": t["stok_tambahan"].astype(int),
         "Total Stok (Awal+Tambah)": (t["stok_awal"] + t["stok_tambahan"]).astype(int),
-        "Stok Akhir": t["stok_akhir"].astype(int), "Stok Keluar": t["total_keluar"].astype(int),
+        "Stok Akhir": t["stok_akhir"].astype(int),
+    }
+    if "keluar_mentah" in t:      # transparansi penyesuaian tipe 1
+        cols["Keluar Mentah"] = t["keluar_mentah"].astype(int)
+        cols["Penyesuaian"] = t["penyesuaian"].astype(int)
+    cols.update({
+        "Stok Keluar": t["total_keluar"].astype(int),
         "SPD": t["spd"].round(2), "DSI (Hari)": t["dsi"].round(1), "Status PO": t["status_po"],
         "Update Terakhir": t["update_terakhir"].dt.strftime("%d/%m/%Y"),
-    }).reset_index(drop=True)
+    })
+    return pd.DataFrame(cols).reset_index(drop=True)
 
 
 def to_excel(sheets: dict[str, pd.DataFrame]) -> bytes:

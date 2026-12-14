@@ -4,8 +4,7 @@ import pandas as pd
 import streamlit as st
 
 from core.auth import is_admin
-from core.config import REQUIRED_COLUMNS
-from core.database import delete_stock_range, get_client, upsert_stock
+from core.database import delete_stock_range, fetch_stock_rows, load_master_outlet, upsert_stock
 from core.exports import stock_template
 from core.validators import clean_stock, read_any
 from ui.render import card_title
@@ -62,18 +61,14 @@ with tab_up:
 # ------------------------------------------------------------------ LIHAT
 with tab_view:
     c1, c2, c3 = st.columns(3)
-    acc = c1.selectbox("Account", ["Semua", "TIP TOP", "HARI HARI", "NAGA"])
+    acc = c1.selectbox("Account", ["Semua"] + sorted(load_master_outlet()["account"].dropna().unique()))
     rng = c2.date_input("Rentang tanggal", (date.today().replace(day=1), date.today()), key="v_rng")
     lim = c3.number_input("Maks baris", 10, 5000, 500)
     if st.button("🔄 Tampilkan Data"):
-        q = get_client().table("raw_stock_oos").select("*").order("date", desc=True).limit(int(lim))
-        if acc != "Semua":
-            q = q.eq("account", acc)
-        if isinstance(rng, (list, tuple)) and len(rng) == 2:
-            q = q.gte("date", str(rng[0])).lte("date", str(rng[1]))
-        data = q.execute().data
-        if data:
-            dfv = pd.DataFrame(data)
+        ada_rng = isinstance(rng, (list, tuple)) and len(rng) == 2
+        dfv = fetch_stock_rows(int(lim), None if acc == "Semua" else acc,
+                               str(rng[0]) if ada_rng else None, str(rng[1]) if ada_rng else None)
+        if not dfv.empty:
             st.write(f"{len(dfv):,} baris:")
             st.dataframe(dfv, hide_index=True)
             st.download_button("📥 Export CSV", dfv.to_csv(index=False).encode("utf-8-sig"), "raw_stock_export.csv", "text/csv")

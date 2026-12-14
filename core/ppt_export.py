@@ -11,9 +11,9 @@ from pptx.util import Inches, Pt
 
 from core.calculations import rollup
 from core.config import STATUS_COLORS, STATUS_HIJAU, STATUS_KUNING, STATUS_MERAH
+from core.formatting import angka as n
 
 NAVY, BLUE, INK, SLATE, LINE = "0B1220", "2563EB", "0F172A", "64748B", "E2E8F0"
-n = lambda v: f"{int(round(v)):,}".replace(",", ".")  # noqa: E731
 
 
 def _rgb(h):

@@ -3,11 +3,10 @@ import streamlit as st
 from core.calculations import rollup
 from core.config import DSI_RULES
 from core.exports import summary_table, to_excel
+from core.formatting import angka as n
 from core.service import load_flow, select_data
 from ui.filters import global_filters
 from ui.render import acc_tone, card_title, html, table
-
-n = lambda v: f"{int(round(v)):,}".replace(",", ".")  # noqa: E731
 
 flow = load_flow()
 if flow.empty:

@@ -1,7 +1,7 @@
 """Login sederhana berbasis st.secrets (tanpa password di dalam kode)."""
 import hmac
+
 import streamlit as st
-from ui.render import html
 
 
 def _users() -> dict:
@@ -29,28 +29,16 @@ def is_admin() -> bool:
     return bool(u and u.get("role") == "admin")
 
 
-def login_screen() -> bool:
-    """Tampilkan form login. Return True bila sudah login."""
-    if current_user():
-        return True
+def has_users() -> bool:
+    return bool(_users())
 
-    html("login_header.html")
-    _, mid, _ = st.columns([1, 1.4, 1])
-    with mid:
-        if not _users():
-            st.error("Belum ada user di secrets. Isi bagian [users.*] di .streamlit/secrets.toml.")
-            return False
-        with st.form("login_form"):
-            username = st.text_input("Username")
-            password = st.text_input("Password", type="password")
-            ok = st.form_submit_button("Masuk", type="primary")
-        if ok:
-            user = _verify(username.strip(), password)
-            if user:
-                st.session_state["user"] = user
-                st.rerun()
-            st.error("Username atau password salah.")
-    return False
+
+def login(username: str, password: str) -> bool:
+    """Simpan user ke session bila username & password cocok."""
+    user = _verify(username, password)
+    if user:
+        st.session_state["user"] = user
+    return bool(user)
 
 
 def logout():

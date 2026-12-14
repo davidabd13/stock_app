@@ -3,7 +3,7 @@ import pandas as pd
 import streamlit as st
 
 from core.calculations import aggregate_pairs, build_flow, compute_metrics
-from core.database import load_sellin, load_stock
+from core.database import load_outlet_tipe, load_sellin, load_stock
 
 
 @st.cache_data(ttl=120, show_spinner="Menghitung stok keluar, SPD & DSI...")
@@ -11,7 +11,7 @@ def load_flow() -> pd.DataFrame:
     stock = load_stock()
     if stock.empty:
         return pd.DataFrame()
-    return build_flow(stock, load_sellin())
+    return build_flow(stock, load_sellin(), load_outlet_tipe())
 
 
 def select_data(flow: pd.DataFrame, f) -> tuple[pd.DataFrame, pd.DataFrame]:

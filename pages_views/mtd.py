@@ -1,4 +1,3 @@
-import pandas as pd
 import streamlit as st
 
 from core.calculations import aggregate_pairs, compute_metrics
